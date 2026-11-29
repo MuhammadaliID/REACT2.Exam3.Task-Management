@@ -3,6 +3,8 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { RegisterRequest } from "../login/api"
 import { projectApi } from "@/features/projects/project-api"
@@ -13,24 +15,31 @@ const registerSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters"),
 })
 
-
+type RegisterForm = z.infer<typeof registerSchema>
 
 const Register = () => {
   const router = useRouter()
-
-  const [displayName, setDisplayName] = useState("")
-  const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
   const [error, setError] = useState("")
-  const [loading, setLoading] = useState(false)
 
-  const handleSubmit = async (e) => {
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<RegisterForm>({
+    resolver: zodResolver(registerSchema),
+  })
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError("")
+    const result = await RegisterRequest({
+      email: values.email,
+      password: values.password,
+      display_name: values.displayName,
+    })
 
-    const result = registerSchema.safeParse({ displayName, email, password })
-    if (!result.success) {
-      setError(result.error.issues[0]?.message || "Invalid input")
+    if (!result || result.error) {
+      setError(result?.error || "Registration failed")
       return
     }
 
@@ -48,29 +57,7 @@ const Register = () => {
         return
       }
 
-      const workspaces = await projectApi("/workspaces")
-      const existingWorkspace = Array.isArray(workspaces) ? workspaces[0] : null
-
-      if (existingWorkspace) {
-        router.replace(`/w/${existingWorkspace.slug}/projects`)
-        return
-      }
-
-      const workspaceName = `${displayName.trim()}'s workspace`
-      const workspaceSlug = `${displayName
-        .normalize("NFKD")
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "")
-        .slice(0, 35) || "workspace"}-${Date.now().toString(36)}`
-      const workspace = await projectApi("/workspaces", {
-        method: "POST",
-        body: { name: workspaceName, slug: workspaceSlug },
-      })
-
-      router.replace(`/w/${workspace.slug}/projects`)
-    } catch (requestError) {
-      setError(requestError?.message || "Account created, but the workspace could not be opened.")
+      router.replace("/workspaces")
     } finally {
       setLoading(false)
     }
@@ -134,7 +121,7 @@ const Register = () => {
             Set up your account to start working.
           </p>
 
-          <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+          <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5">
             {error && (
               <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-xs text-red-600">
                 {error}
@@ -148,11 +135,12 @@ const Register = () => {
               <input
                 type="text"
                 placeholder="John Doe"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                required
+                {...register("displayName")}
                 className="w-full rounded-lg border border-zinc-200 bg-zinc-100/70 px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-[#5E5CE6] focus:bg-white focus:ring-2 focus:ring-[#5E5CE6]/15 transition"
               />
+              {errors.displayName && (
+                <p className="mt-1 text-xs text-red-600">{errors.displayName.message}</p>
+              )}
             </div>
 
             <div>
@@ -162,11 +150,12 @@ const Register = () => {
               <input
                 type="email"
                 placeholder="you@company.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
+                {...register("email")}
                 className="w-full rounded-lg border border-zinc-200 bg-zinc-100/70 px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-[#5E5CE6] focus:bg-white focus:ring-2 focus:ring-[#5E5CE6]/15 transition"
               />
+              {errors.email && (
+                <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>
+              )}
             </div>
 
             <div>
@@ -175,21 +164,24 @@ const Register = () => {
               </label>
               <input
                 type="password"
-                placeholder="At least 8 characters"
+                placeholder="At least 5 characters"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                minLength={8}
+                minLength={5}
                 required
                 className="w-full rounded-lg border border-zinc-200 bg-zinc-100/70 px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-[#5E5CE6] focus:bg-white focus:ring-2 focus:ring-[#5E5CE6]/15 transition"
               />
+              {errors.password && (
+                <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>
+              )}
             </div>
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={isSubmitting}
               className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#5E5CE6] hover:bg-[#5250D4] text-white py-2.5 px-4 text-sm font-medium transition shadow-[0_8px_22px_-4px_rgba(94,92,230,0.5)] disabled:opacity-50"
             >
-              {loading ? (
+              {isSubmitting ? (
                 "Creating account..."
               ) : (
                 <>
