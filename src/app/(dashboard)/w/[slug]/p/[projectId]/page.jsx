@@ -1,8 +1,6 @@
-import ProjectOverview from "@/features/projects/ProjectOverview";
-
-export const metadata = { title: "Project overview" };
+import { redirect } from "next/navigation";
 
 export default async function ProjectPage({ params }) {
   const { slug, projectId } = await params;
-  return <ProjectOverview slug={slug} projectId={projectId} />;
+  redirect(`/w/${slug}/p/${projectId}/work-items`);
 }

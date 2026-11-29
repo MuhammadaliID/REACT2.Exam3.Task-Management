@@ -1,19 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { projectApi, projectPath } from "./project-api";
 
 export default function ProjectHeader({ slug, projectId }) {
   const [project, setProject] = useState(null);
-  const pathname = usePathname();
+  const pathname = usePathname() || "";
   useEffect(() => { projectApi(projectPath(slug, projectId)).then(setProject).catch(() => {}); }, [slug, projectId]);
   const base = `/w/${slug}/p/${projectId}`;
-  const tabs = [{ label: "Overview", href: base }, { label: "Issues", href: `${base}/issues` }, { label: "Board", href: `${base}/board` }, { label: "Cycles", href: `${base}/cycles` }, { label: "Modules", href: `${base}/modules` }, { label: "Settings", href: `${base}/settings` }];
+  const section = pathname.includes("/cycles") ? "Cycles" : pathname.includes("/modules") ? "Modules" : "Work items";
 
-  return <header className="border-b border-zinc-200 pb-0">
-    <div className="mb-5 flex items-start gap-3"><span className="mt-1 flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-lg font-semibold text-white">{project?.name?.[0]?.toUpperCase() || "P"}</span><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">{project?.identifier || "Project"}</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-zinc-950">{project?.name || "Loading project…"}</h1>{project?.description ? <p className="mt-1 text-sm text-zinc-500">{project.description}</p> : null}</div></div>
-    <nav aria-label="Project navigation" className="flex gap-6 overflow-x-auto">{tabs.map((tab) => { const active = pathname === tab.href || (tab.href !== base && pathname.startsWith(`${tab.href}/`)); return <Link key={tab.label} href={tab.href} className={`relative whitespace-nowrap py-3 text-sm transition ${active ? "font-semibold text-indigo-700 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-indigo-600" : "font-medium text-zinc-500 hover:text-zinc-900"}`}>{tab.label}</Link>; })}</nav>
+  return <header className="flex min-h-12 items-center gap-3 border-b border-[#292929] px-6 text-sm">
+    <Link href={`${base}/work-items`} className="flex items-center gap-2 font-medium text-[#c9c9c9] hover:text-white"><span className="text-base">👇</span><span>{project?.name || "Project"}</span></Link><span className="text-[#666]">›</span><span className="flex items-center gap-2 font-semibold text-white"><span>{section === "Work items" ? "▧" : section === "Cycles" ? "◷" : "▦"}</span>{section}</span>
   </header>;
 }

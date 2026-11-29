@@ -1,15 +1,16 @@
 "use client"
 
-import React, { useState } from "react"
+import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { z } from "zod"
 import { RegisterRequest } from "../login/api"
+import { projectApi } from "@/features/projects/project-api"
 
 const registerSchema = z.object({
   displayName: z.string().min(2, "Name must be at least 2 characters"),
   email: z.string().email("Invalid email"),
-  password: z.string().min(5, "Password must be at least 5 characters"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
 })
 
 
@@ -23,7 +24,7 @@ const Register = () => {
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setError("")
 
@@ -47,7 +48,29 @@ const Register = () => {
         return
       }
 
-      router.replace("/workspaces")
+      const workspaces = await projectApi("/workspaces")
+      const existingWorkspace = Array.isArray(workspaces) ? workspaces[0] : null
+
+      if (existingWorkspace) {
+        router.replace(`/w/${existingWorkspace.slug}/projects`)
+        return
+      }
+
+      const workspaceName = `${displayName.trim()}'s workspace`
+      const workspaceSlug = `${displayName
+        .normalize("NFKD")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 35) || "workspace"}-${Date.now().toString(36)}`
+      const workspace = await projectApi("/workspaces", {
+        method: "POST",
+        body: { name: workspaceName, slug: workspaceSlug },
+      })
+
+      router.replace(`/w/${workspace.slug}/projects`)
+    } catch (requestError) {
+      setError(requestError?.message || "Account created, but the workspace could not be opened.")
     } finally {
       setLoading(false)
     }
@@ -152,10 +175,10 @@ const Register = () => {
               </label>
               <input
                 type="password"
-                placeholder="At least 5 characters"
+                placeholder="At least 8 characters"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                minLength={5}
+                minLength={8}
                 required
                 className="w-full rounded-lg border border-zinc-200 bg-zinc-100/70 px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-[#5E5CE6] focus:bg-white focus:ring-2 focus:ring-[#5E5CE6]/15 transition"
               />
